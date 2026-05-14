@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حجز أحمد | منصة الإدارة الذكية</title>
+    
+    <!-- مكتبات Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { 
+            --primary: #1a1a2e; --accent: #ffd700; --success: #00b894; 
+            --danger: #ff7675; --info: #0984e3; --bg: #f0f2f5; --glass: rgba(255, 255, 255, 0.95);
+        }
+        body { font-family: 'Cairo', sans-serif; background: var(--bg); margin: 0; padding-bottom: 50px; }
+        
+        .glass-card { 
+            background: var(--glass); backdrop-filter: blur(10px); 
+            border-radius: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
+            padding: 20px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .grid-dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .nav-card { 
+            background: var(--primary); color: white; padding: 25px; 
+            border-radius: 15px; text-align: center; cursor: pointer;
+            transition: 0.3s; border-bottom: 4px solid var(--accent);
+        }
+        .nav-card:hover { transform: translateY(-5px); background: #252545; }
+
+        .btn { border: none; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: 700; width: 100%; margin: 5px 0; transition: 0.2s; }
+        .btn-confirm { background: var(--success); color: white; }
+        .btn-edit { background: var(--info); color: white; }
+        .btn-delete { background: var(--danger); color: white; }
+        
+        .item-node { position: relative; overflow: hidden; }
+        .item-node img { width: 100%; height: 180px; object-fit: cover; border-radius: 12px; }
+        .badge { position: absolute; top: 10px; right: 10px; background: var(--accent); color: black; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; z-index: 10; }
+
+        .admin-controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px; }
+        .hidden { display: none; }
+        input, select { width: 100%; padding: 14px; margin: 8px 0; border-radius: 10px; border: 1px solid #ddd; box-sizing: border-box; font-family: 'Cairo'; }
+        label { font-size: 13px; color: #555; font-weight: bold; margin-top: 5px; display: block; }
+    </style>
+</head>
+<body>
+
+<div style="max-width: 600px; margin: auto; padding: 20px;">
+    <!-- واجهة الدخول -->
+    <div id="login-box" class="glass-card">
+        <h2 style="text-align:center; color: var(--primary); margin-bottom:5px;">حجز أحمد</h2>
+        <p style="text-align:center; color: #666; font-size: 14px; margin-bottom: 20px;">نظام الإدارة والتحكم السحابي</p>
+        
+        <input type="text" id="full-name" placeholder="الاسم الكامل">
+        <input type="tel" id="phone" placeholder="رقم الهاتف">
+        <input type="number" id="id-number" placeholder="رقم الهوية / الجواز">
+        <input type="text" id="nationality" placeholder="الجنسية">
+        
+        <label>الجنس:</label>
+        <select id="gender">
+            <option value="ذكر">ذكر</option>
+            <option value="أنثى">أنثى</option>
+        </select>
+
+        <label>نوع الحساب:</label>
+        <select id="role-in" onchange="toggleAdminPass()">
+            <option value="user">مستخدم عادي</option>
+            <option value="admin">المدير المسؤول (Ahmed)</option>
+        </select>
+
+        <div id="admin-pass-box" class="hidden">
+            <input type="password" id="admin-password" placeholder="كلمة مرور المدير">
+        </div>
+        
+        <button class="btn" style="background: var(--primary); color: white; margin-top: 15px;" onclick="startApp()">دخول للنظام</button>
+    </div>
+
+    <!-- المحتوى الرئيسي -->
+    <div id="main-content" class="hidden">
+        <div class="glass-card" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h4 id="user-display" style="margin:0; color: var(--primary);"></h4>
+                <small id="phone-display" style="color: #666;"></small>
+            </div>
+            <button onclick="location.reload()" style="width:auto; padding:5px 15px; border-radius: 8px; cursor:pointer; background: #eee; border:none;">خروج</button>
+        </div>
+
+        <div class="grid-dashboard" id="main-menu">
+            <div class="nav-card" onclick="loadPortal('unis')">الجامعات</div>
+            <div class="nav-card" onclick="loadPortal('shops')">المحلات</div>
+            <div class="nav-card" onclick="loadPortal('hotels')">الفنادق</div>
+            <div class="nav-card" onclick="loadPortal('hospitals')">المستشفيات</div>
+        </div>
+
+        <!-- لوحة التحكم للمدير (إضافة) -->
+        <div id="admin-add-box" class="glass-card hidden" style="border-right: 5px solid var(--success);">
+            <h4 style="margin-top:0;">إضافة منشأة جديدة</h4>
+            <input type="text" id="add-name" placeholder="اسم المنشأة">
+            <input type="text" id="add-img" placeholder="رابط صورة المنشأة">
+            <select id="add-cat">
+                <option value="unis">جامعات</option>
+                <option value="shops">محلات</option>
+                <option value="hotels">فنادق</option>
+                <option value="hospitals">مستشفيات</option>
+            </select>
+            <button class="btn btn-confirm" onclick="pushItem()">حفظ في السحابة</button>
+        </div>
+
+        <!-- عرض المنشآت والتحكم -->
+        <div id="portal-view" class="hidden">
+            <h3 id="portal-title" style="text-align: center; color: var(--primary);"></h3>
+            <div id="portal-items"></div>
+            <button class="btn" style="background:#636e72; color:white;" onclick="closePortal()">العودة للقائمة الرئيسية</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// إعدادات Firebase الخاصة بك
+const fbConfig = { databaseURL: "https://ahmed-booking-7ada7-default-rtdb.europe-west1.firebasedatabase.app/" };
+firebase.initializeApp(fbConfig);
+const rdb = firebase.database();
+
+// إعدادات التليجرام
+const TELEGRAM_TOKEN = "8871460281:AAHwlp94UmKT5LJpx0GVfiB_DNgRWNo-85M";
+const YOUR_CHAT_ID = "8177914270"; 
+
+let userData = {};
+
+function toggleAdminPass() {
+    const role = document.getElementById('role-in').value;
+    document.getElementById('admin-pass-box').classList.toggle('hidden', role !== 'admin');
+}
+
+function startApp() {
+    const name = document.getElementById('full-name').value;
+    const role = document.getElementById('role-in').value;
+    const pass = document.getElementById('admin-password').value;
+
+    // شرط التحقق من المدير Ahmed وكلمة السر 1234
+    if (role === 'admin') {
+        if (name !== "Ahmed" || pass !== "1234") {
+            return alert("اسم المستخدم أو كلمة المرور للمدير غير صحيحة!");
+        }
+    }
+
+    userData = {
+        name: name,
+        phone: document.getElementById('phone').value,
+        idNum: document.getElementById('id-number').value,
+        nation: document.getElementById('nationality').value,
+        gender: document.getElementById('gender').value,
+        role: role
+    };
+
+    if(!userData.name || !userData.phone || !userData.idNum) return alert("يرجى إدخال كافة البيانات الشخصية");
+
+    document.getElementById('login-box').classList.add('hidden');
+    document.getElementById('main-content').classList.remove('hidden');
+    document.getElementById('user-display').innerText = "مرحباً: " + userData.name;
+    document.getElementById('phone-display').innerText = "📱 " + userData.phone;
+
+    if(userData.role === 'admin') document.getElementById('admin-add-box').classList.remove('hidden');
+}
+
+function loadPortal(cat) {
+    document.getElementById('main-menu').classList.add('hidden');
+    document.getElementById('portal-view').classList.remove('hidden');
+    document.getElementById('portal-title').innerText = "إدارة " + getArName(cat);
+
+    rdb.ref('ahmed_booking/' + cat).on('value', (snap) => {
+        const list = document.getElementById('portal-items');
+        list.innerHTML = "";
+        snap.forEach((node) => {
+            const key = node.key;
+            const val = node.val();
+            
+            let adminUI = '';
+            if(userData.role === 'admin') {
+                adminUI = `
+                    <div class="admin-controls">
+                        <button class="btn btn-confirm" style="font-size:11px" onclick="updateStatus('${cat}', '${key}')">تأكيد</button>
+                        <button class="btn btn-edit" style="font-size:11px" onclick="editItem('${cat}', '${key}', '${val.name}')">تعديل</button>
+                        <button class="btn btn-delete" style="font-size:11px" onclick="deleteItem('${cat}', '${key}')">حذف</button>
+                    </div>`;
+            }
+
+            list.innerHTML += `
+                <div class="glass-card item-node">
+                    <span class="badge">${val.status || 'متاح'}</span>
+                    <img src="${val.img || 'https://via.placeholder.com/400x200'}">
+                    <h3 style="text-align:center; margin:10px 0;">${val.name}</h3>
+                    ${adminUI}
+                    <button class="btn" style="background:var(--accent); color:black;" onclick="requestBooking('${cat}', '${val.name}')">حجز الآن</button>
+                </div>`;
+        });
+    });
+}
+
+// وظائف الإدارة السحابية
+function updateStatus(cat, key) { rdb.ref(`ahmed_booking/${cat}/${key}`).update({ status: "مؤكد ✅" }); }
+function deleteItem(cat, key) { if(confirm("هل تريد الحذف النهائي؟")) rdb.ref(`ahmed_booking/${cat}/${key}`).remove(); }
+function editItem(cat, key, old) { 
+    const n = prompt("تعديل الاسم:", old); 
+    if(n) rdb.ref(`ahmed_booking/${cat}/${key}`).update({ name: n }); 
+}
+
+function pushItem() {
+    const n = document.getElementById('add-name').value;
+    const i = document.getElementById('add-img').value;
+    const c = document.getElementById('add-cat').value;
+    if(n && i) rdb.ref(`ahmed_booking/${c}`).push({ name: n, img: i, status: "متاح" }).then(()=> {
+        alert("تمت الإضافة للسحابة بنجاح");
+        document.getElementById('add-name').value = "";
+        document.getElementById('add-img').value = "";
+    });
+}
+
+// طلب الحجز وإرسال البيانات لتليجرام
+function requestBooking(cat, itemName) {
+    const bookingData = { ...userData, category: getArName(cat), target: itemName, time: new Date().toLocaleString('ar-YE') };
+    
+    rdb.ref('ahmed_booking/detailed_bookings').push(bookingData).then(() => {
+        const text = `🚀 **حجز جديد في نظام أحمد**\n━━━━━━━━━━━━━\n👤 **العميل:** ${userData.name}\n📞 **الهاتف:** ${userData.phone}\n🪪 **الهوية:** ${userData.idNum}\n🌍 **الجنسية:** ${userData.nation}\n🚻 **الجنس:** ${userData.gender}\n━━━━━━━━━━━━━\n🏢 **المنشأة:** ${itemName}\n📂 **القسم:** ${getArName(cat)}`;
+        
+        fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage?chat_id=${YOUR_CHAT_ID}&text=${encodeURIComponent(text)}&parse_mode=Markdown`);
+        alert("تم إرسال طلب حجزك بنجاح ✅");
+    });
+}
+
+function getArName(cat) {
+    const names = { unis: 'الجامعات', shops: 'المحلات', hotels: 'الفنادق', hospitals: 'المستشفيات' };
+    return names[cat] || cat;
+}
+
+function closePortal() {
+    document.getElementById('portal-view').classList.add('hidden');
+    document.getElementById('main-menu').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
